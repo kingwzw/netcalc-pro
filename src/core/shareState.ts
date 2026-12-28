@@ -58,13 +58,13 @@ export async function encodeShareState(state: ShareableState): Promise<string> {
   const json = JSON.stringify(state);
   const rawBytes = new TextEncoder().encode(json);
 
-  if (typeof CompressionStream !== 'undefined') {
+  if (typeof CompressionStream !== 'undefined' && typeof Blob !== 'undefined') {
     try {
-      const cs = new CompressionStream('gzip');
-      const writer = cs.writable.getWriter();
-      await writer.write(rawBytes);
-      await writer.close();
-      const buf = await new Response(cs.readable).arrayBuffer();
+      // 使用 pipeThrough 并发读写流，避免先 write/close 再 read 导致的 TransformStream 死锁
+      const compressedStream = new Blob([rawBytes])
+        .stream()
+        .pipeThrough(new CompressionStream('gzip'));
+      const buf = await new Response(compressedStream).arrayBuffer();
       return `z:${bytesToBase64Url(new Uint8Array(buf))}`;
     } catch {
       // 降级为未压缩 JSON
@@ -79,13 +79,16 @@ export async function decodeShareState(encoded: string): Promise<ShareableState 
     const clean = encoded.replace(/^#?s=/, '').trim();
     if (!clean) return null;
 
-    if (clean.startsWith('z:') && typeof DecompressionStream !== 'undefined') {
+    if (
+      clean.startsWith('z:') &&
+      typeof DecompressionStream !== 'undefined' &&
+      typeof Blob !== 'undefined'
+    ) {
       const bytes = base64UrlToBytes(clean.slice(2));
-      const ds = new DecompressionStream('gzip');
-      const writer = ds.writable.getWriter();
-      await writer.write(bytes as unknown as BufferSource);
-      await writer.close();
-      const text = await new Response(ds.readable).text();
+      const decompressedStream = new Blob([bytes as unknown as BlobPart])
+        .stream()
+        .pipeThrough(new DecompressionStream('gzip'));
+      const text = await new Response(decompressedStream).text();
       return JSON.parse(text) as ShareableState;
     }
 

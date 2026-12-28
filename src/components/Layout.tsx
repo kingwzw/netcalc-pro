@@ -2,6 +2,7 @@ import {
   Binary,
   Bookmark,
   BookmarkPlus,
+  Check,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -66,6 +67,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [drawerTab, setDrawerTab] = useState<'history' | 'bookmarks'>('history');
   const [inputValue, setInputValue] = useState(formatCidrBlock(targetCidr));
   const [bookmarkName, setBookmarkName] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const handleShareClick = async () => {
+    await shareCurrentState();
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 1600);
+  };
 
   // 当主网段被位图翻转、预设或 URL 分享更新时，同步顶部输入框显示
   useEffect(() => {
@@ -285,12 +293,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={() => void shareCurrentState()}
+              onClick={() => void handleShareClick()}
               title="生成 URL 分享链接并复制"
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
-              <Share2 className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">分享</span>
+              {shareCopied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-500" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden xl:inline">{shareCopied ? '已复制' : '分享'}</span>
             </button>
 
             <button
